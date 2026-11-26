@@ -391,12 +391,18 @@ function HamghadamHomeCategories() {
  return e('button',{key:item.id,type:'button',className:'home-category','aria-pressed':item.id===category,onClick:()=>select(item.id),'aria-controls':'center-search-results'},children);
  }));
 }
+function HamghadamDirectoryVisitNotice(){
+ const e=C.createElement;
+ return e('div',{className:'directory-visit-notice',dir:'rtl'},
+ e(HamghadamHugeicons.HugeiconsIcon,{icon:HamghadamHugeicons.InformationCircleIcon,size:18,strokeWidth:1.6,'aria-hidden':true}),
+ e('span',null,'قبل از مراجعه، شماره تماس و ساعت کاری مرکز رو بررسی کنید.'));
+}
 function xT(){
  const {searchQuery,setSearchQuery,setFilters,filters}=Ep(),e=C.createElement,category=HamghadamDirectoryCategory(),previous=C.useRef(category),categoryState=rt().state;
  C.useEffect(()=>{if(previous.current!==category){previous.current=category;if(!categoryState?.needsApplied){setSearchQuery('');setFilters(gp());}}},[category]);
  return e('div',{className:'centers-page home-directory','data-home-ready':true},e('div',{className:'home-sticky-cluster'},e(HamghadamHomeHeader),e(jw,{value:searchQuery,onChange:setSearchQuery,care:category==='care'})),
  e('main',{className:'page-main centers-scroll home-directory-content'},e(HamghadamHomeCategories),
- e('section',{'aria-labelledby':'centers-heading'},e('div',{className:'home-list-title-row'},e('h2',{id:'centers-heading',tabIndex:-1,className:'home-list-heading'},category==='care'?'مراکز مشهد':category==='hospitals'?'بیمارستان‌های مشهد':'داروخانه‌های مشهد')),category==='care'?e(C.Fragment,null,e(HamghadamFamilyResultsNotice),e(mh,{query:searchQuery})):e(HamghadamMedicalList,{category,query:searchQuery})),category==='care'&&e(yT)),category==='care'?e(bT):e(HamghadamMedicalStructured,{category,query:searchQuery}));
+ e('section',{'aria-labelledby':'centers-heading'},e('div',{className:'home-list-title-row'},e('h2',{id:'centers-heading',tabIndex:-1,className:'home-list-heading'},category==='care'?'مراکز مشهد':category==='hospitals'?'بیمارستان‌های مشهد':'داروخانه‌های مشهد')),e(HamghadamDirectoryVisitNotice),category==='care'?e(C.Fragment,null,e(HamghadamFamilyResultsNotice),e(mh,{query:searchQuery})):e(HamghadamMedicalList,{category,query:searchQuery})),category==='care'&&e(yT)),category==='care'?e(bT):e(HamghadamMedicalStructured,{category,query:searchQuery}));
 }
 
 function ST(){return(0,q.jsxs)(`div`,{className:`form-route form-page feedback-route`,children:[(0,q.jsx)(Gm,{title:`ثبت بازخورد`,back:!0,brand:!1}),(0,q.jsx)(`main`,{className:`page-main`,children:(0,q.jsx)(kw,{})})]})}function CT(){
