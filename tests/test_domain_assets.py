@@ -24,7 +24,9 @@ class DomainAssetTests(unittest.TestCase):
   for url in urls:self.assertTrue(url.startswith('https://rahnamasalamat.ir/'));self.assertNotRegex(url,r'(?:feedback|introduce-center|family-need|/need/|404)')
   for route in ['need','feedback','introduce-center','family-need']:self.assertIn('noindex,follow',self.files[route+'/index.html'].decode())
  def test_matomo_and_api_identity_preserved(self):
-  self.assertIn('https://hamghadamcareir.matomo.cloud/matomo.php',self.app);self.assertIn('siteId:`1`',self.app)
+  self.assertIn('https://rahnamasalamatir.matomo.cloud/matomo.php',self.app);self.assertIn('siteId:`1`',self.app)
+  self.assertIn('https://cdn.matomo.cloud/rahnamasalamatir.matomo.cloud/matomo.js',self.app)
+  self.assertNotIn('hamghadamcareir.matomo.cloud',self.app)
   self.assertIn('[`rahnamasalamat.ir`,`www.rahnamasalamat.ir`,this.win.location.hostname]',self.app)
   self.assertNotIn('https://hamghadamcare.ir/',self.app)
 if __name__=='__main__':unittest.main()
