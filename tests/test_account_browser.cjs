@@ -152,7 +152,7 @@ async function register(page, account) {
 
     if (process.env.ACCOUNT_TEST_DB) {
       const update = spawnSync('python3', [
-        '-c', 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute("UPDATE sessions SET expires_at=0"); c.commit()',
+        '-c', 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute("UPDATE sheet_sessions SET expires_at=0"); c.commit()',
         process.env.ACCOUNT_TEST_DB
       ]);
       assert.equal(update.status, 0, update.stderr.toString());
@@ -160,6 +160,15 @@ async function register(page, account) {
       await expired.reload();
       await guest(expired);
       assert.equal(await expired.locator('.account-details').count(), 0);
+    }
+    if (process.env.ACCOUNT_TEST_SHEET) {
+      const check = spawnSync('python3', ['-c', `import sqlite3,sys,json
+with sqlite3.connect(sys.argv[1]) as db:
+  rows=db.execute("SELECT user_id, password_hash FROM Users").fetchall()
+  print(json.dumps({"unique":len(set(r[0] for r in rows)),"count":len(rows),"only_argon2id":all(r[1].startswith("$argon2id$") for r in rows)}))
+`, process.env.ACCOUNT_TEST_SHEET], {encoding:'utf8'});
+      assert.equal(check.status, 0, check.stderr);
+      assert.deepEqual(JSON.parse(check.stdout), {unique: 4, count: 4, only_argon2id: true});
     }
     console.log('PASS duplicate normalization, serial form submission, expiry and network error with retry');
   } finally {

@@ -7,6 +7,8 @@ from pathlib import Path
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 from account_api import AccountAPI
+from account_store import SheetsAccountStore
+from test_users_sheet import LocalUsersSheet
 
 
 class QuietHandler(WSGIRequestHandler):
@@ -51,6 +53,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--site', type=Path, required=True)
     parser.add_argument('--db', type=Path, required=True)
+    parser.add_argument('--test-sheet', type=Path, help='Explicit local Users emulator for synthetic data')
     parser.add_argument('--port', type=int, default=8769)
     parser.add_argument('--bind', default='127.0.0.1')
     parser.add_argument('--origin')
@@ -59,7 +62,17 @@ if __name__ == '__main__':
     if db == site or site in db.parents:
         parser.error('Keep the account database outside the public site directory.')
     origin = args.origin or f'http://127.0.0.1:{args.port}'
-    api = AccountAPI(db, origin)
+    if args.test_sheet:
+        test_sheet = args.test_sheet.resolve()
+        if test_sheet == db or test_sheet == site or site in test_sheet.parents:
+            parser.error('Keep the test Users store separate from sessions and outside the public site directory.')
+        accounts = LocalUsersSheet(test_sheet)
+    else:
+        try:
+            accounts = SheetsAccountStore.from_env()
+        except (KeyError, ValueError):
+            parser.error('Configure the private Users bridge or pass --test-sheet for local testing.')
+    api = AccountAPI(db, origin, accounts)
     with make_server(args.bind, args.port, preview_app(site, api), handler_class=QuietHandler) as server:
         print(f'Review server available on port {args.port}', flush=True)
         server.serve_forever()

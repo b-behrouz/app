@@ -18,6 +18,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: python3 -m pip install -r server/requirements.txt
+      - run: python3 -m unittest discover -s tests -p 'test_account_api.py'
+      - run: node tests/test_users_sheet_bridge.cjs
       - run: python3 scripts/build_preview.py --check
       - run: python3 scripts/build_pages.py --check
       - run: python3 scripts/check_project.py

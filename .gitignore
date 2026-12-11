@@ -10,6 +10,8 @@ client_secret*.json
 config/preview.local.json
 # Runtime state, request payloads and local scratch
 work/
+.venv/
+local-data/
 .private/
 *.log
 *.pid

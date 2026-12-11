@@ -1,6 +1,5 @@
-"""Same-origin account API. SQLite and password hashing stay on the server."""
+"""Same-origin account API with server-side sessions and a Users sheet account store."""
 import hashlib
-import hmac
 import json
 import os
 import re
@@ -8,17 +7,24 @@ import secrets
 import sqlite3
 import time
 from contextlib import closing
+from datetime import datetime, timezone
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import urlsplit
+from uuid import uuid4
 
-CATEGORIES = {'nurse', 'pharmacy', 'hospital', 'service_center'}
+from argon2 import PasswordHasher, exceptions
+from argon2.low_level import Type
+from account_store import AccountRecord, AccountStoreError, CATEGORIES, HASH
+
 SESSION_SECONDS = 12 * 60 * 60
 ATTEMPT_WINDOW = 15 * 60
 ATTEMPT_LIMITS = {'login': 20, 'register': 8}
 MAX_BODY_BYTES = 8192
 HASH_SLOTS = BoundedSemaphore(2)
+PASSWORDS = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2,
+                           hash_len=32, salt_len=16, type=Type.ID)
 COOKIE = '__Host-rahnama_session'
 PHONE = re.compile(r'0(?:9[0-9]{9}|(?:11|13|17|21|23|24|25|26|28|31|34|35|38|41|44|45|51|54|56|58|61|66|71|74|76|77|81|83|84|86|87)[0-9]{8})')
 DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
@@ -26,20 +32,12 @@ TOKEN = re.compile(r'[A-Za-z0-9_-]{43}')
 RESPONSE_HEADERS = [('Content-Type', 'application/json; charset=utf-8'),
                     ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff')]
 CREATE = '''
-CREATE TABLE IF NOT EXISTS accounts (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    phone TEXT NOT NULL UNIQUE,
-    category TEXT NOT NULL CHECK(category IN ('nurse','pharmacy','hospital','service_center')),
-    salt BLOB NOT NULL,
-    password_hash BLOB NOT NULL
-);
-CREATE TABLE IF NOT EXISTS sessions (
+CREATE TABLE IF NOT EXISTS sheet_sessions (
     token_hash BLOB PRIMARY KEY,
-    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
     expires_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS sheet_sessions_expiry ON sheet_sessions(expires_at);
 CREATE TABLE IF NOT EXISTS attempts (
     operation TEXT NOT NULL,
     address_key BLOB NOT NULL,
@@ -60,12 +58,18 @@ def normalize_phone(value):
     return value
 
 
-def password_hash(password, salt):
+def password_hash(password, existing=None):
     if not HASH_SLOTS.acquire(blocking=False):
         raise RequestError('503 Service Unavailable', 'سرویس حساب مشغول است. دوباره تلاش کنید.')
     try:
-        return hashlib.scrypt(password.encode('utf-8'), salt=salt, n=2**17, r=8, p=1,
-                              dklen=32, maxmem=192 * 1024 * 1024)
+        if existing is None:
+            return PASSWORDS.hash(password)
+        if not HASH.fullmatch(existing):
+            raise AccountStoreError('Invalid stored password hash.')
+        try:
+            return PASSWORDS.verify(existing, password)
+        except exceptions.VerifyMismatchError:
+            return False
     finally:
         HASH_SLOTS.release()
 
@@ -149,17 +153,18 @@ def validate(data, register):
 
 
 def account_data(row):
-    return {'name': row['name'], 'phone': row['phone'], 'category': row['category']}
+    return {'name': row['name'], 'phone': row['phone_normalized'], 'category': row['category']}
 
 
 class AccountAPI:
-    def __init__(self, database, origin):
+    def __init__(self, database, origin, accounts):
         url = urlsplit(origin)
         if (not url.hostname or url.username or url.password or url.path or url.query or url.fragment or
                 (url.scheme != 'https' and
                  not (url.scheme == 'http' and url.hostname in {'localhost', '127.0.0.1', '::1'}))):
             raise ValueError('RAHNAMA_ORIGIN must be an HTTPS origin or loopback HTTP development origin.')
         self.origin = origin
+        self.accounts = accounts
         self.database = Path(database).resolve()
         self.database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         fd = os.open(self.database, os.O_WRONLY | os.O_CREAT, 0o600)
@@ -168,8 +173,7 @@ class AccountAPI:
         with closing(self.connect()) as db:
             db.execute('PRAGMA journal_mode=WAL')
             db.executescript(CREATE)
-        self.dummy_salt = secrets.token_bytes(16)
-        self.dummy_hash = password_hash(secrets.token_urlsafe(32), self.dummy_salt)
+        self.dummy_hash = password_hash(secrets.token_urlsafe(32))
 
     def connect(self):
         db = sqlite3.connect(self.database, timeout=5)
@@ -190,11 +194,11 @@ class AccountAPI:
         if row['count'] > ATTEMPT_LIMITS[operation]:
             raise RequestError('429 Too Many Requests', 'تلاش‌های زیادی انجام شده است. کمی بعد دوباره امتحان کنید.')
 
-    def create_session(self, db, account_id, previous, now):
+    def create_session(self, db, user_id, previous, now):
         token = secrets.token_urlsafe(32)
         expires = now + SESSION_SECONDS
-        db.execute('DELETE FROM sessions WHERE token_hash=? OR expires_at<=?', (previous, now))
-        db.execute('INSERT INTO sessions VALUES (?,?,?)', (token_digest(token), account_id, expires))
+        db.execute('DELETE FROM sheet_sessions WHERE token_hash=? OR expires_at<=?', (previous, now))
+        db.execute('INSERT INTO sheet_sessions VALUES (?,?,?)', (token_digest(token), user_id, expires))
         return [cookie_header(token, SESSION_SECONDS), ('X-Session-Expires', str(expires))]
 
     def __call__(self, environ, start_response):
@@ -211,44 +215,38 @@ class AccountAPI:
             now = int(time.time())
             with closing(self.connect()) as db:
                 if operation == 'me':
-                    row = db.execute('''
-                        SELECT accounts.name,accounts.phone,accounts.category,sessions.expires_at
-                        FROM sessions JOIN accounts ON accounts.id=sessions.account_id
-                        WHERE sessions.token_hash=? AND expires_at>?
-                    ''', (previous, now)).fetchone()
-                    if row is None:
+                    session = db.execute('SELECT user_id,expires_at FROM sheet_sessions WHERE token_hash=? AND expires_at>?',
+                                         (previous, now)).fetchone()
+                    account = self.accounts.by_id(session['user_id']) if session else None
+                    if account is None:
                         raise RequestError('401 Unauthorized', 'برای مشاهدهٔ پروفایل وارد شوید.')
-                    return response(start_response, '200 OK', account_data(row),
-                                    [('X-Session-Expires', str(row['expires_at']))])
+                    return response(start_response, '200 OK', account_data(account),
+                                    [('X-Session-Expires', str(session['expires_at']))])
                 data = read_json(environ)
                 if operation == 'logout':
                     with db:
-                        db.execute('DELETE FROM sessions WHERE token_hash=?', (previous,))
+                        db.execute('DELETE FROM sheet_sessions WHERE token_hash=?', (previous,))
                     return response(start_response, '200 OK', {}, [cookie_header()])
                 self.limit_attempts(db, operation, environ, now)
                 name, phone, category, password = validate(data, operation == 'register')
                 if operation == 'register':
-                    salt = secrets.token_bytes(16)
-                    hashed = password_hash(password, salt)
+                    hashed = password_hash(password)
+                    created_at = datetime.fromtimestamp(now, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+                    record = AccountRecord(uuid4().hex, name, phone, category, hashed, created_at)
+                    if not self.accounts.create(record):
+                        raise RequestError('409 Conflict', 'ثبت‌نام انجام نشد. اگر قبلاً حساب ساختی، وارد شو.')
                     with db:
-                        row = db.execute('''
-                            INSERT INTO accounts(name,phone,category,salt,password_hash) VALUES (?,?,?,?,?)
-                            ON CONFLICT(phone) DO NOTHING
-                            RETURNING id,name,phone,category
-                        ''', (name, phone, category, salt, hashed)).fetchone()
-                        if row is None:
-                            raise RequestError('409 Conflict', 'ثبت‌نام انجام نشد. اگر قبلاً حساب ساختی، وارد شو.')
-                        headers = self.create_session(db, row['id'], previous, now)
-                    return response(start_response, '201 Created', account_data(row), headers)
-                row = db.execute('SELECT * FROM accounts WHERE phone=?', (phone,)).fetchone()
-                hashed = password_hash(password, row['salt'] if row else self.dummy_salt)
-                if not hmac.compare_digest(hashed, row['password_hash'] if row else self.dummy_hash) or row is None:
+                        headers = self.create_session(db, record.user_id, previous, int(time.time()))
+                    return response(start_response, '201 Created',
+                                    {'name': name, 'phone': phone, 'category': category}, headers)
+                account = self.accounts.by_phone(phone)
+                if not password_hash(password, account['password_hash'] if account else self.dummy_hash) or account is None:
                     raise RequestError('401 Unauthorized', 'شماره تماس یا رمز عبور درست نیست.')
                 with db:
-                    headers = self.create_session(db, row['id'], previous, now)
-                return response(start_response, '200 OK', account_data(row), headers)
+                    headers = self.create_session(db, account['user_id'], previous, int(time.time()))
+                return response(start_response, '200 OK', account_data(account), headers)
         except RequestError as error:
             headers = [('Retry-After', str(ATTEMPT_WINDOW))] if error.status.startswith('429') else []
             return response(start_response, error.status, error.payload, headers)
-        except (sqlite3.Error, ValueError, MemoryError):
+        except (AccountStoreError, sqlite3.Error, ValueError, MemoryError, exceptions.Argon2Error):
             return response(start_response, '503 Service Unavailable', {'message': 'سرویس حساب موقتاً در دسترس نیست. دوباره تلاش کنید.'})
