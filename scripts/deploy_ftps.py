@@ -22,7 +22,7 @@ def public_permissions(ftp, files):
         ftp.sendcmd('SITE CHMOD 644 '+name)
     print('Public release permissions applied: files 0644, named directories 0755; host root/configuration untouched.')
 def safe_path(name):
-    return name in {'index.html','404.html','robots.txt','sitemap.xml','og-image.png','seo/noindex.html',META} or bool(re.fullmatch(r'(?:about|need|feedback|introduce-center|family-need|categories/(?:hospitals|pharmacies|nurses)|centers/[a-z0-9-]+)/index\.html',name)) or bool(re.fullmatch(r'assets/site/image-[a-f0-9]{24}\.(?:jpg|png|webp|gif)',name)) or bool(re.fullmatch(r'assets/runtime/(?:app-[a-f0-9]{24}\.js|styles-[a-f0-9]{24}\.css)',name))
+    return name in {'index.html','404.html','robots.txt','sitemap.xml','og-image.png','seo/noindex.html',META} or bool(re.fullmatch(r'(?:about|need|feedback|introduce-center|family-need|profile|categories/(?:hospitals|pharmacies|nurses)|centers/[a-z0-9-]+)/index\.html',name)) or bool(re.fullmatch(r'assets/site/image-[a-f0-9]{24}\.(?:jpg|png|webp|gif)',name)) or bool(re.fullmatch(r'assets/runtime/(?:app-[a-f0-9]{24}\.js|styles-[a-f0-9]{24}\.css)',name))
 def bounded_read(ftp,name,limit=LIMIT):
     chunks=[];size=0
     def receive(data):

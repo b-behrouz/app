@@ -3,7 +3,7 @@
 from pathlib import Path
 from html.parser import HTMLParser
 import argparse,re,subprocess,sys
-from build_preview import ROOT,render
+from build_preview import INLINE_SOURCES,ROOT,render
 from build_pages import expected_files,files
 import json
 PATTERNS={
@@ -56,7 +56,7 @@ def main():
   names=git('diff','--cached','--name-only','--diff-filter=ACM','-z').split(b'\0')
   scan((n.decode(),git('show',':'+n.decode())) for n in names if n)
   # Build the staged source, not an unrelated version in the worktree.
-  source_names=['src/index.template.html','src/boot-guard.js','src/app.js','src/style-1.css','src/style-2.css','src/style-3.css','hamghadam-preview.html']
+  source_names=['src/index.template.html','hamghadam-preview.html',*('src/'+name for name in INLINE_SOURCES)]
   sources={n:git('show',':'+n).decode('utf-8') for n in source_names}
   assembled=re.sub(r'<!-- INLINE:([a-z0-9.-]+) -->',lambda m:sources['src/'+m[1]],sources['src/index.template.html'])
   if assembled!=sources['hamghadam-preview.html']:raise SystemExit('Staged HTML does not match staged sources')
@@ -78,6 +78,8 @@ def main():
  if not re.search(r'<html[^>]*lang="fa-IR"[^>]*dir="rtl"',text):raise SystemExit('Document language/direction changed')
  if '<meta name="description"' not in text or '<title>' not in text:raise SystemExit('SEO tags missing')
  if '<div id="root"></div>' not in text:raise SystemExit('Review original render root before changing it')
- subprocess.run(['node','--input-type=module','--check'],input=(ROOT/'src/app.js').read_bytes(),check=True)
+ for name in INLINE_SOURCES:
+  if name.endswith('.js'):
+   subprocess.run(['node','--input-type=module','--check'],input=(ROOT/'src'/name).read_bytes(),check=True)
  print('PASS: reproducible HTML, embedded essential assets, JavaScript syntax and existing SEO shell.')
 if __name__=='__main__':main()

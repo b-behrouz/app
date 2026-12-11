@@ -3,11 +3,12 @@
 from pathlib import Path
 import argparse,json,re
 ROOT=Path(__file__).resolve().parents[1]
+INLINE_SOURCES=('app.js','account.js','boot-guard.js','style-1.css','style-2.css','style-3.css')
 def render(config=None):
     template=(ROOT/'src/index.template.html').read_text(encoding='utf-8')
     def inline(match):
         name=match.group(1)
-        if name not in {'app.js','boot-guard.js','style-1.css','style-2.css','style-3.css'}:
+        if name not in INLINE_SOURCES:
             raise ValueError('Unexpected inline source: '+name)
         return (ROOT/'src'/name).read_text(encoding='utf-8')
     html=re.sub(r'<!-- INLINE:([a-z0-9.-]+) -->',inline,template)

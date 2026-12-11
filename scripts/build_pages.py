@@ -58,7 +58,7 @@ def expected_files(preview,app,config):
     base=config['base_path']
     if not re.fullmatch(r'/(?:[A-Za-z0-9_-]+/)*',base):raise ValueError('Invalid Pages base_path')
     ids=[r['id'] for r in public_records(app)]
-    routes=['/about','/need','/feedback','/introduce-center','/family-need']+['/centers/'+value for value in ids]
+    routes=['/about','/need','/feedback','/introduce-center','/family-need','/profile']+['/centers/'+value for value in ids]
     result={'index.html':preview,'.nojekyll':b''}
     for route in routes:
         destination=base+'#'+route

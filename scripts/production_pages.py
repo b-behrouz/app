@@ -40,7 +40,7 @@ def build_entries(preview,app,snapshots=None):
     # Convert old shared hash links without a network redirect; normal entries keep their real URL.
     boot='<script>if(location.hash.startsWith("#/"))history.replaceState(history.state,"",location.hash.slice(1));const p=new URLSearchParams(location.search);if(/^\\/categories\\/nurses\\/?$/.test(location.pathname)||(location.pathname==="/"&&p.get("category")==="nurses")){p.delete("category");history.replaceState(history.state,"","/"+(p.size?"?"+p.toString():""))}else if(location.pathname==="/"){const c=p.get("category");if(["hospitals","pharmacies"].includes(c)){p.delete("category");history.replaceState(history.state,"","/categories/"+c+"/"+(p.size?"?"+p.toString():""))}}</script>'
     page=page.replace('<script type="module"',boot+'<script type="module"',1)
-    routes=['/','/about','/need','/feedback','/introduce-center','/family-need']+['/centers/'+r['id'] for r in public_records(app)]
+    routes=['/','/about','/need','/feedback','/introduce-center','/family-need','/profile']+['/centers/'+r['id'] for r in public_records(app)]
     files=dict(assets)
     for route in routes:
         name='index.html' if route=='/' else route.strip('/')+'/index.html'

@@ -6,6 +6,7 @@
     "/feedback",
     "/introduce-center",
     "/family-need",
+    "/profile",
     "/centers/ibn-sina-mashhad",
     "/centers/hamghadam-local-01",
     "/centers/hamghadam-local-05",
@@ -139,6 +140,7 @@
     "feedback/index.html",
     "index.html",
     "introduce-center/index.html",
-    "need/index.html"
+    "need/index.html",
+    "profile/index.html"
   ]
 }

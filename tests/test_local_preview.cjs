@@ -23,7 +23,7 @@ const path=require('path'),fs=require('fs'),assert=require('assert/strict');
    await page.goto(file+'#/introduce-center');await page.locator('#center-referral-name').waitFor();
    await page.locator('.center-referral-form button[type=submit]').click();await page.getByText('نام مرکز خدمات پرستاری را وارد کنید.',{exact:true}).waitFor();
    await page.goto(file+'#/feedback');await page.locator('.feedback-form').waitFor();
-   await page.goto(file);assert.equal(await page.locator('.hamghadam-bottom-nav a').count(),4);
+   await page.goto(file);assert.equal(await page.locator('.hamghadam-bottom-nav a').count(),5);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.deepEqual(errors,[]);
    fs.mkdirSync('work/qa',{recursive:true});await page.screenshot({path:`work/qa/${name}-local.png`});

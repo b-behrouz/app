@@ -565,3 +565,35 @@ body:has(:is(.feedback-route,.referral-route,.about-route)){background:#FFFFFF}
 .directory-visit-notice{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:12px;background:#f8f9fa;color:#4b5563;font-size:12px;line-height:1.8;text-align:right;min-width:0}
 .directory-visit-notice>svg{flex:0 0 18px;margin-top:2px}
 .directory-visit-notice>span{min-width:0;overflow-wrap:anywhere}
+
+/* The account page uses the same spacing and colors as existing forms. */
+.account-page {padding:16px 12px calc(var(--bottom-nav-height,72px) + 20px)}
+.account-card {
+  max-width:32rem; margin-inline:auto; padding:16px; display:grid; gap:16px;
+  border:1px solid var(--border); border-radius:12px; background:var(--card); min-width:0;
+}
+.account-form, .account-field {display:grid; gap:8px; min-width:0}
+.account-form {gap:14px}
+.account-form h2 {font-size:1rem; font-weight:700}
+.account-field label, .account-details dt {font-size:.875rem; font-weight:600}
+.account-field :is(input,select) {min-height:44px; width:100%; min-width:0}
+.account-field select {
+  border:1px solid var(--border); border-radius:var(--radius-control,8px);
+  padding-inline:10px; background:var(--card); color:var(--foreground);
+}
+.account-password-row {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px}
+.account-password-row button {min-height:44px; padding-inline:6px; font-size:.75rem}
+.account-switch {
+  color:var(--primary); text-decoration:underline; padding:8px; justify-self:start; min-height:44px;
+}
+.account-page :is(button,select):focus-visible {outline:2px solid var(--ring); outline-offset:2px}
+.account-error, .account-field-error {color:var(--destructive); font-size:.875rem; line-height:1.8}
+.account-details {display:grid; gap:0; margin:0}
+.account-details > div {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);
+  gap:8px; padding:12px 0; border-bottom:1px solid var(--border);
+}
+.account-details dd {margin:0; overflow-wrap:anywhere}
+@media(max-width:360px) {
+  .hamghadam-bottom-nav.advanced-nav a {padding-inline:2px; font-size:10px}
+}

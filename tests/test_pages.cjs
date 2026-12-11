@@ -50,7 +50,7 @@ const base='https://pages.test'+manifest.base_path;
      await page.locator('.center-referral-form button[type=submit]').click();await page.getByText('نام مرکز خدمات پرستاری را وارد کنید.',{exact:true}).waitFor();
     }
    }
-   await page.goto(base);assert.equal(await page.locator('.hamghadam-bottom-nav a').count(),4);
+   await page.goto(base);assert.equal(await page.locator('.hamghadam-bottom-nav a').count(),5);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.deepEqual(errors,[]);assert(!statusCodes.includes(404),'Known routes returned 404');
    await page.evaluate(()=>document.fonts.ready);fs.mkdirSync('work/qa',{recursive:true});await page.screenshot({path:`work/qa/${name}-pages.png`});

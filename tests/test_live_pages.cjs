@@ -61,7 +61,7 @@ const navigationTimeout=Math.max(120000,remoteTimeout);
      assert(Number(await page.locator('#center-search-results').getAttribute('data-result-count'))>0);
     }
    }
-   await page.goto(base,{waitUntil:'domcontentloaded'});await page.locator('[data-home-ready=true]').waitFor();assert.equal(await page.locator('.hamghadam-bottom-nav a').count(),4);
+   await page.goto(base,{waitUntil:'domcontentloaded'});await page.locator('[data-home-ready=true]').waitFor();assert.equal(await page.locator('.hamghadam-bottom-nav a').count(),5);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
    await page.evaluate(()=>document.fonts.ready);fs.mkdirSync('work/live-qa',{recursive:true});
    await page.screenshot({path:`work/live-qa/${name}.png`});
